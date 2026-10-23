@@ -22,7 +22,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp(name="FULL", group="Linear Opmode")
 public class FULL extends LinearOpMode {
 
-    Servo torreta;
+    Servo hoodie;
     Limelight3A limelight;
     GoBildaPinpointDriver odo;
     DcMotor FWDright;
@@ -36,7 +36,7 @@ public class FULL extends LinearOpMode {
     static final double MIN_POS = 0.0;             // narrow these if the turret hits its limits
     static final double MAX_POS = 1.0;
     static final int TAG_OBJETIVO = 20;            // target tag ID, or -1 for any tag
-    double posicionTorreta = 0.5;
+    double posicionHoodie = 0.5;
     boolean autoAim = false;
     boolean yAnterior = false;
 
@@ -80,7 +80,7 @@ public class FULL extends LinearOpMode {
         odo.resetPosAndIMU();
 
         //Agarra el servo del control hub:
-        torreta = hardwareMap.servo.get("Servo Torreta");
+        hoodie = hardwareMap.servo.get("Servo Torreta");
 
         //Agarra la limelight del control hub:
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
@@ -88,7 +88,7 @@ public class FULL extends LinearOpMode {
         //Inicia la limelight:
         limelight.pipelineSwitch(0);   // AprilTag pipeline
         limelight.start();
-        torreta.setPosition(posicionTorreta);
+        hoodie.setPosition(posicionHoodie);
 
         telemetry.addData("Estado", "Listo. Y = alternar auto-aim");
         telemetry.update();
@@ -149,9 +149,9 @@ public class FULL extends LinearOpMode {
             yAnterior = gamepad1.y;
 
             // control por control 0:
-            if (gamepad1.right_bumper) posicionTorreta += VELOCIDAD_MANUAL;
-            if (gamepad1.left_bumper)  posicionTorreta -= VELOCIDAD_MANUAL;
-            posicionTorreta += gamepad1.right_stick_x * VELOCIDAD_MANUAL;
+            if (gamepad1.right_bumper) posicionHoodie += VELOCIDAD_MANUAL;
+            if (gamepad1.left_bumper)  posicionHoodie -= VELOCIDAD_MANUAL;
+            posicionHoodie += gamepad1.right_stick_x * VELOCIDAD_MANUAL;
 
             // Limelight, sus cosas y apuntar,
             String estadoVision = "Apagado";
@@ -162,7 +162,7 @@ public class FULL extends LinearOpMode {
                     for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
                         if (tag.getFiducialId() == TAG_OBJETIVO) {
                             double tx = tag.getTargetXDegrees();
-                            posicionTorreta -= tx * GANANCIA;
+                            posicionHoodie -= tx * GANANCIA;
                             estadoVision = "Tag " + tag.getFiducialId() + " tx=" + String.format("%.1f", tx);
                             break;
                         }
@@ -170,13 +170,13 @@ public class FULL extends LinearOpMode {
                 }
             }
 
-            posicionTorreta = Range.clip(posicionTorreta, MIN_POS, MAX_POS);
-            torreta.setPosition(posicionTorreta);
+            posicionHoodie = Range.clip(posicionHoodie, MIN_POS, MAX_POS);
+            hoodie.setPosition(posicionHoodie);
 
             //Telemetria de la Limelight:
             telemetry.addData("Modo", autoAim ? "AUTO (Limelight)" : "MANUAL");
             telemetry.addData("Limelight", estadoVision);
-            telemetry.addData("Torreta", "%.3f", posicionTorreta);
+            telemetry.addData("Torreta", "%.3f", posicionHoodie );
             telemetry.update();
 
             //Telemetria del chasis:
