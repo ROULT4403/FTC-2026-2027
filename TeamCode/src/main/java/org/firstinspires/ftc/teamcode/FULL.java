@@ -22,23 +22,25 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp(name="FULL", group="Linear Opmode")
 public class FULL extends LinearOpMode {
 
-    Servo torreta;
-    Limelight3A limelight;
+//    Servo hoodie;
+    private Limelight3A limelight;
     GoBildaPinpointDriver odo;
     DcMotor FWDright;
     DcMotor FWDleft;
     DcMotor BCKright;
     DcMotor BCKleft;
     DcMotor intake;
+    DcMotor torreta;
     double driveVelocityCap = 1;
-    static final double VELOCIDAD_MANUAL = 0.005;  // controller speed per loop
-    static final double GANANCIA = 0.002;          // Limelight correction strength
-    static final double MIN_POS = 0.0;             // narrow these if the turret hits its limits
-    static final double MAX_POS = 1.0;
-    static final int TAG_OBJETIVO = 20;            // target tag ID, or -1 for any tag
-    double posicionTorreta = 0.5;
-    boolean autoAim = false;
-    boolean yAnterior = false;
+    private int tpos = 0;
+//    static final double VELOCIDAD_MANUAL = 0.005;  // controller speed per loop
+//    static final double GANANCIA = 0.002;          // Limelight correction strength
+//    static final double MIN_POS = 0.0;             // narrow these if the turret hits its limits
+//    static final double MAX_POS = 1.0;
+//    static final int TAG_OBJETIVO = 20;            // target tag ID, or -1 for any tag
+//    double posicionTorreta = 0.5;
+//    boolean autoAim = false;
+//    boolean yAnterior = false;
 
     @Override
     public void runOpMode() {
@@ -49,7 +51,13 @@ public class FULL extends LinearOpMode {
         //Agarra el motor del intake desde el control hub:
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        torreta = hardwareMap.get(DcMotor.class, "intake");
+        torreta.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        torreta.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        torreta.setTargetPosition(tpos);
+        torreta.setMode(DcMotor.RunMode.RUN_TO_POSITION);
 
         //Agarra los motores del chasis desde el control hub:
         FWDleft = hardwareMap.get(DcMotor.class, "FWDleft");
@@ -80,17 +88,15 @@ public class FULL extends LinearOpMode {
         odo.resetPosAndIMU();
 
         //Agarra el servo del control hub:
-        torreta = hardwareMap.servo.get("Servo Torreta");
-
+//        hoodie = hardwareMap.servo.get("hoodie");
         //Agarra la limelight del control hub:
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-
         //Inicia la limelight:
+        telemetry.setMsTransmissionInterval(11);
         limelight.pipelineSwitch(0);   // AprilTag pipeline
         limelight.start();
-        torreta.setPosition(posicionTorreta);
+//        hoodie.setPosition(posicionTorreta);
 
-        telemetry.addData("Estado", "Listo. Y = alternar auto-aim");
         telemetry.update();
 
         waitForStart();
@@ -101,14 +107,11 @@ public class FULL extends LinearOpMode {
             if (gamepad1.a) {
                 odo.resetPosAndIMU(); // Resetea el IMU a cero
             }
-
             if (gamepad1.left_bumper) {
                 driveVelocityCap = .4;
-
             } else {
                 driveVelocityCap = 1;
             }
-
             intake.setPower(1);
 
             double headingRadians = odo.getHeading(AngleUnit.RADIANS);
@@ -116,91 +119,71 @@ public class FULL extends LinearOpMode {
 
             // Leemos el estado de la conexión y datos del dispositivo
             String status = odo.getDeviceStatus().toString();
-
             //Agarra los joysticks para el movimiento:
             double forward = -gamepad1.left_stick_y;
             double strafe = gamepad1.left_stick_x;
             double rotation = gamepad1.right_stick_x;
-
             //Agarra el angulo del pinpoint:
             double heading = odo.getHeading(AngleUnit.RADIANS);
-
             // Field Centric:
             double roty = strafe * Math.sin(-heading) + forward * Math.cos(-heading);
             double rotx = strafe * Math.cos(-heading) - forward * Math.sin(-heading);
-
             //Denominador para que no pase la potencia del motor:
             double denominator = Math.max(Math.abs(roty) + Math.abs(rotx) + Math.abs(rotation), 1.0);
-
             //Formula mecanum:
             double FWDleftPWR  = ((roty + rotx + rotation) / denominator) * driveVelocityCap;
             double FWDrightPWR = ((roty - rotx - rotation) / denominator) * driveVelocityCap;
             double BCKleftPWR  = ((roty - rotx + rotation) / denominator) * driveVelocityCap;
             double BCKrightPWR = ((roty + rotx - rotation) / denominator) * driveVelocityCap;
-
             //Poder a los motores:
             FWDleft.setPower(FWDleftPWR);
             FWDright.setPower(FWDrightPWR);
             BCKleft.setPower(BCKleftPWR);
             BCKright.setPower(BCKrightPWR);
-
             // Prender apuntacion automatica en vez de manual:
-            if (gamepad1.y && !yAnterior) autoAim = !autoAim;
-            yAnterior = gamepad1.y;
 
-            // control por control 0:
-            if (gamepad1.right_bumper) posicionTorreta += VELOCIDAD_MANUAL;
-            if (gamepad1.left_bumper)  posicionTorreta -= VELOCIDAD_MANUAL;
-            posicionTorreta += gamepad1.right_stick_x * VELOCIDAD_MANUAL;
+            LLResult result = limelight.getLatestResult();
 
-            // Limelight, sus cosas y apuntar,
-            String estadoVision = "Apagado";
-            if (autoAim) {
-                estadoVision = "Sin objetivo";
-                LLResult result = limelight.getLatestResult();
-                if (result != null && result.isValid()) {
-                    for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
-                        if (tag.getFiducialId() == TAG_OBJETIVO) {
-                            double tx = tag.getTargetXDegrees();
-                            posicionTorreta -= tx * GANANCIA;
-                            estadoVision = "Tag " + tag.getFiducialId() + " tx=" + String.format("%.1f", tx);
-                            break;
-                        }
-                    }
-                }
+            //Torreta con movimiento manual
+            torreta.setPower(0.8);
+            //Bumpers
+            if (gamepad1.right_bumper) {
+                tpos += 25;
+            } else if (gamepad1.left_bumper) {
+                tpos -= 25;
+            }
+            torreta.setTargetPosition(tpos);
+
+            //Limites de progra de la torreta (Tendriamos que ajustar cuando este el robot)
+            if (tpos<=-1400){
+                tpos=-1399;
+            }
+            else if (tpos>=1500){
+                tpos=1499;
+            }
+            //Torreta Automatizada (Limelight sigue AprilTag)
+            if (result.getTx() > 0.1) {
+                tpos += (int) ((result.getTx() * 2));
+            } else if (result.getTx() < -0.1) {
+                tpos += (int) ((result.getTx() * 2));
             }
 
-            posicionTorreta = Range.clip(posicionTorreta, MIN_POS, MAX_POS);
-            torreta.setPosition(posicionTorreta);
+//            hoodie.setPosition(posicionTorreta);
 
             //Telemetria de la Limelight:
-            telemetry.addData("Modo", autoAim ? "AUTO (Limelight)" : "MANUAL");
-            telemetry.addData("Limelight", estadoVision);
-            telemetry.addData("Torreta", "%.3f", posicionTorreta);
             telemetry.update();
-
             //Telemetria del chasis:
             telemetry.addData("=== MONITOREO GO BILDA PINPOINT ===", "");
             telemetry.addData("Ángulo (Grados)", "%.2f°", Math.toDegrees(heading));
             telemetry.addData("Ángulo (Radianes)", "%.4f", heading);
-
-
             telemetry.addData("Pod Horizontal (X)", odo.getEncoderX());
             telemetry.addData("Pod Vertical (Y)", odo.getEncoderY());
-
-
             telemetry.addData("Posición X (mm)", "%.2f", odo.getPosX(DistanceUnit.MM));
             telemetry.addData("Posición Y (mm)", "%.2f", odo.getPosY(DistanceUnit.MM));
-
             telemetry.addData("---------------------------------", "");
             telemetry.addData("Botón Options", "Presiona para resetear el Norte");
-
             telemetry.update();
-
-
         }
-
         limelight.stop();
-
     }
 }
